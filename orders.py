@@ -4,7 +4,7 @@ from customers import get_customer_name
 from products import format_price
 from storage import load_json, save_json
 from time_utils import get_current_datetime
-from validation import require_choice, validate_order_items
+from validation import require_choice, require_text, validate_order_items
 
 
 ORDERS_FILE = "orders.json"
@@ -19,6 +19,10 @@ KNOWN_ORDER_STATUSES = [
 MANAGEABLE_ORDER_STATUSES = ["NEW", "PAID", "PROCESSING", "SHIPPED", "DELIVERED"]
 PAYMENT_METHODS = ["CARD", "TRANSFER", "CASH_ON_DELIVERY"]
 DELIVERY_METHODS = ["COURIER", "PARCEL_LOCKER", "PICKUP_POINT", "STORE_PICKUP"]
+CANCELLED_STATUS = "CANCELLED"
+# Statusy, z których dozwolone jest anulowanie (decyzja biznesowa z refinementu).
+CANCELLABLE_ORDER_STATUSES = ["NEW", "PAID"]
+CANCELLATION_REASON_MAX_LENGTH = 200
 
 
 def load_orders():
@@ -104,6 +108,49 @@ def change_order_status(order, new_status):
     order["status"] = normalized_status
 
 
+def can_cancel_order(order):
+    """Sprawdza, czy zamówienie w obecnym statusie może zostać anulowane."""
+    return order["status"] in CANCELLABLE_ORDER_STATUSES
+
+
+def validate_cancellation(order):
+    """Zgłasza ValueError, jeżeli zamówienia nie można anulować."""
+    if order["status"] == CANCELLED_STATUS:
+        raise ValueError(f'Zamówienie {order["id"]} jest już anulowane.')
+    if not can_cancel_order(order):
+        allowed = ", ".join(CANCELLABLE_ORDER_STATUSES)
+        raise ValueError(
+            f'Nie można anulować zamówienia {order["id"]} w statusie '
+            f'{order["status"]}. Anulowanie jest możliwe tylko w statusach: {allowed}.'
+        )
+
+
+def normalize_cancellation_reason(reason):
+    """Zwraca oczyszczony powód anulowania albo zgłasza ValueError."""
+    normalized_reason = require_text(reason, "Powód anulowania")
+    if len(normalized_reason) > CANCELLATION_REASON_MAX_LENGTH:
+        raise ValueError(
+            f"Powód anulowania może mieć maksymalnie "
+            f"{CANCELLATION_REASON_MAX_LENGTH} znaków."
+        )
+    return normalized_reason
+
+
+def cancel_order(order, reason):
+    """Anuluje zamówienie bez usuwania jego danych historycznych.
+
+    Zmieniany jest wyłącznie status oraz dopisywane są informacje o anulowaniu.
+    Pozycje, ceny, wartość, klient i data utworzenia pozostają bez zmian.
+    """
+    validate_cancellation(order)
+    normalized_reason = normalize_cancellation_reason(reason)
+
+    order["status"] = CANCELLED_STATUS
+    order["cancelled_at"] = get_current_datetime().isoformat(timespec="seconds")
+    order["cancellation_reason"] = normalized_reason
+    return order
+
+
 def sort_orders_by_date(orders, descending=True):
     """Zwraca zamówienia posortowane według daty utworzenia."""
     return sorted(orders, key=lambda order: order["created_at"], reverse=descending)
@@ -133,6 +180,15 @@ def format_order_details(order, customer, products):
         f'Status: {order["status"]}',
         f'Płatność: {order["payment_method"]}',
         f'Dostawa: {order["delivery_method"]}',
+    ]
+    if order["status"] == CANCELLED_STATUS and "cancelled_at" in order:
+        lines.extend(
+            [
+                f'Data anulowania: {format_order_date(order["cancelled_at"])}',
+                f'Powód anulowania: {order.get("cancellation_reason", "-")}',
+            ]
+        )
+    lines += [
         "",
         "Klient:",
         f'  {get_customer_name(customer)} ({customer["id"]})',

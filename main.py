@@ -7,14 +7,18 @@ from orders import (
     PAYMENT_METHODS,
     add_order,
     build_order_item,
+    cancel_order,
     change_order_status,
     create_order,
     display_order_details,
     display_order_list,
     display_order_report,
     find_order_by_id,
+    format_order_summary,
     load_orders,
+    normalize_cancellation_reason,
     save_orders,
+    validate_cancellation,
 )
 from products import (
     display_products,
@@ -36,6 +40,7 @@ def show_menu():
     print("3. Utwórz zamówienie")
     print("4. Zmień status zamówienia")
     print("5. Raport zamówień")
+    print("6. Anuluj zamówienie")
     print("0. Zakończ")
     print("-" * 44)
 
@@ -214,6 +219,49 @@ def handle_status_change():
     print(f'Status zamówienia {order["id"]} zmieniono na {new_status}.\n')
 
 
+def confirm(question):
+    """Zwraca True tylko po jednoznacznym potwierdzeniu (T/TAK)."""
+    answer = input(f"{question} [T/N]: ").strip().upper()
+    return answer in ("T", "TAK")
+
+
+def handle_order_cancellation():
+    """Obsługuje anulowanie zamówienia przez pracownika obsługi."""
+    order_id = input("Podaj ID zamówienia do anulowania: ").strip()
+    if not is_valid_identifier(order_id, "ORD"):
+        print("ID zamówienia powinno mieć format ORD-0001.\n")
+        return
+
+    orders = load_orders()
+    order = find_order_by_id(orders, order_id)
+    if order is None:
+        print(f"Nie znaleziono zamówienia o ID {order_id.upper()}.\n")
+        return
+
+    customer = find_customer_by_id(load_customers(), order["customer_id"])
+    print(format_order_summary(order, customer))
+
+    try:
+        validate_cancellation(order)
+        reason = normalize_cancellation_reason(input("Podaj powód anulowania: "))
+    except ValueError as error:
+        print(f"{error}\n")
+        return
+
+    if not confirm(f'Czy na pewno anulować zamówienie {order["id"]}?'):
+        print("Anulowanie przerwane. Zamówienie nie zostało zmienione.\n")
+        return
+
+    try:
+        cancel_order(order, reason)
+    except ValueError as error:
+        print(f"{error}\n")
+        return
+
+    save_orders(orders)
+    print(f'Zamówienie {order["id"]} zostało anulowane.\n')
+
+
 def handle_order_report():
     """Obsługuje wyświetlenie podsumowania zamówień."""
     show_section("RAPORT ZAMÓWIEŃ", 50)
@@ -228,6 +276,7 @@ def main():
         "3": handle_order_creation,
         "4": handle_status_change,
         "5": handle_order_report,
+        "6": handle_order_cancellation,
     }
 
     while True:

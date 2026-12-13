@@ -48,6 +48,16 @@ Menu prowadzi przez dostępne operacje. Identyfikatory mają format `ORD-0001`,
 `CUS-001` oraz `PRD-001`. Nowe zamówienie otrzymuje status `NEW`, a jego ceny
 jednostkowe są kopiowane z bieżącego katalogu produktów.
 
+## Anulowanie zamówienia
+
+Opcja menu `6. Anuluj zamówienie` pozwala pracownikowi anulować zamówienie
+w statusie `NEW` albo `PAID`. Operacja wymaga podania powodu (maks. 200 znaków)
+i potwierdzenia `T`. Zamówienie nie jest usuwane: zmienia się wyłącznie jego
+status na `CANCELLED`, a do rekordu dopisywane są pola `cancelled_at` oraz
+`cancellation_reason`. Pozycje, ceny i wartość zamówienia pozostają bez zmian.
+Próba anulowania zamówienia w innym statusie lub już anulowanego kończy się
+czytelnym komunikatem i nie zmienia danych.
+
 ## Uruchamianie testów
 
 Pełny zestaw testów uruchom poleceniem:
@@ -74,6 +84,7 @@ OrderFlow/
 │   ├── customers.json
 │   └── products.json
 ├── tests/
+│   ├── test_cancellation.py
 │   ├── test_orders.py
 │   └── test_validation.py
 ├── pytest.ini
