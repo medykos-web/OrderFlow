@@ -180,6 +180,15 @@ def format_order_details(order, customer, products):
         f'Status: {order["status"]}',
         f'Płatność: {order["payment_method"]}',
         f'Dostawa: {order["delivery_method"]}',
+    ]
+    if order["status"] == CANCELLED_STATUS and "cancelled_at" in order:
+        lines.extend(
+            [
+                f'Data anulowania: {format_order_date(order["cancelled_at"])}',
+                f'Powód anulowania: {order.get("cancellation_reason", "-")}',
+            ]
+        )
+    lines += [
         "",
         "Klient:",
         f'  {get_customer_name(customer)} ({customer["id"]})',
