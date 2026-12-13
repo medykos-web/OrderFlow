@@ -1,0 +1,28 @@
+name: OrderFlow tests
+
+on:
+  push:
+    branches: [feature/**, assignment-base]
+  pull_request:
+    branches: [assignment-base]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pobranie kodu
+        uses: actions/checkout@v4
+
+      - name: Konfiguracja Pythona
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalacja zależności
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Uruchomienie testów
+        run: python -m pytest -v
